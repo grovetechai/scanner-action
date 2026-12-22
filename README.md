@@ -3,14 +3,14 @@
 Scan every commit and pull request for **leaked API keys** (OpenAI, Anthropic,
 AWS, Stripe, GitHub, Supabase service-role JWT, …), **exposed source maps** and
 **common vibe-coding security mistakes**. Powered by
-[Grovetech AI Vibe Scan](https://vibe.grovetechai.com).
+[Grovetech AI Vibe Scan](https://vibecheckweb.com).
 
 [![Marketplace](https://img.shields.io/badge/GitHub%20Marketplace-Scanner%20Action-orange?logo=github)](https://github.com/marketplace/actions/vibe-code-health-scan)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ## Quick start
 
-1. Get an API key on <https://vibe.grovetechai.com/github> (section "GitHub Action").
+1. Get an API key on <https://vibecheckweb.com/github> (section "GitHub Action").
 2. Store it as a repo secret: **Settings → Secrets and variables → Actions →
    New repository secret**, name `VIBE_API_KEY`.
 3. Add `.github/workflows/vibe-scan.yml`:
@@ -47,7 +47,7 @@ If the scan finds anything at the chosen severity or higher, the job fails.
 | `api-key` | _(required)_ | Key from `/github`. Store it in GitHub Secrets, never inline. |
 | `severity-threshold` | `high` | Fail when any finding reaches this severity or higher. `none` never fails. |
 | `paths` | _(config + src/app globs)_ | Multi-line glob patterns to scan. |
-| `api-base-url` | `https://vibe.grovetechai.com` | Override for self-hosted / on-prem instances. |
+| `api-base-url` | `https://vibecheckweb.com` | Override for self-hosted / on-prem instances. |
 | `comment-on-pr` | `true` | Post a summary comment on the PR (requires `pull-requests: write`). |
 | `github-token` | `${{ github.token }}` | Token used for the PR comment; the default works for same-repo PRs. |
 
@@ -83,7 +83,7 @@ Use the outputs in later steps:
 Files are sent to the Vibe Scan API for analysis only. **File contents are not
 stored** — the database keeps only finding metadata (path, severity, key type),
 never the source code. See the full
-[Privacy Policy](https://vibe.grovetechai.com/privacy).
+[Privacy Policy](https://vibecheckweb.com/privacy).
 
 ## Annotations & summaries
 
@@ -109,7 +109,7 @@ any change to `src/`.
 
 Skenuje každý commit nebo pull request na uniklé API klíče, exposed source
 mapy a typické vibe-coding bezpečnostní chyby. Vyžaduje API klíč z
-<https://vibe.grovetechai.com/github>, plán Solo a vyšší. Pro detail a
+<https://vibecheckweb.com/github>, plán Solo a vyšší. Pro detail a
 příklady viz anglickou sekci výše — všechny inputs a outputs fungují stejně
 v jakémkoliv jazyce.
 

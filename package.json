@@ -1,6 +1,6 @@
 {
   "name": "@grovetech/scanner-action",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": false,
   "description": "GitHub Action — scan every commit / PR for leaked API keys and vibe-coding security mistakes via Grovetech AI Vibe Scan.",
   "main": "dist/index.js",
@@ -23,7 +23,7 @@
     "type": "git",
     "url": "https://github.com/grovetechai/scanner-action"
   },
-  "homepage": "https://vibe.grovetechai.com/github",
+  "homepage": "https://vibecheckweb.com/github",
   "bugs": {
     "url": "https://github.com/grovetechai/scanner-action/issues"
   },

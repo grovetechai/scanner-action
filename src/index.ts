@@ -21,10 +21,8 @@ import {
   findingsExceedThreshold,
   type Severity,
 } from "./threshold.js";
-
-const MAX_FILE_BYTES = 256 * 1024;
-const MAX_TOTAL_BYTES = 256 * 1024;
-const MAX_FILES = 200;
+import { MAX_FILE_BYTES, vyberDoLimitu, type Soubor } from "./soubory.js";
+import { rozbalVzory } from "./vzory.js";
 
 interface ScanResponse {
   scanId: string;
@@ -48,29 +46,20 @@ interface ScanResponse {
   reportUrl: string;
 }
 
-async function collectFiles(patterns: string): Promise<Array<{ path: string; content: string }>> {
-  const globber = await glob.create(patterns, { followSymbolicLinks: false });
-  const out: Array<{ path: string; content: string }> = [];
-  let total = 0;
+async function collectFiles(patterns: string): Promise<{ files: Soubor[]; skipped: number }> {
+  const globber = await glob.create(rozbalVzory(patterns), { followSymbolicLinks: false, matchDirectories: false });
+  const nalezene: Soubor[] = [];
+  let velke = 0;
   const cwd = process.cwd();
   for await (const file of globber.globGenerator()) {
-    if (out.length >= MAX_FILES) {
-      core.warning(`Reached MAX_FILES=${MAX_FILES}, skipping the rest.`);
-      break;
-    }
     let stat;
     try { stat = await fs.stat(file); } catch { continue; }
-    if (!stat.isFile() || stat.size > MAX_FILE_BYTES) continue;
-    if (total + stat.size > MAX_TOTAL_BYTES) {
-      core.warning(`Reached MAX_TOTAL_BYTES=${MAX_TOTAL_BYTES}, skipping the rest.`);
-      break;
-    }
-    let buf;
-    try { buf = await fs.readFile(file, "utf8"); } catch { continue; }
-    out.push({ path: relative(cwd, file) || file, content: buf });
-    total += stat.size;
+    if (!stat.isFile()) continue;
+    if (stat.size > MAX_FILE_BYTES) { velke++; continue; }
+    try { nalezene.push({ path: relative(cwd, file) || file, content: await fs.readFile(file, "utf8") }); } catch { continue; }
   }
-  return out;
+  const { files, skipped } = vyberDoLimitu(nalezene);
+  return { files, skipped: skipped + velke };
 }
 
 async function postPrComment(token: string, body: string) {
@@ -90,7 +79,7 @@ async function postPrComment(token: string, body: string) {
   }
 }
 
-function buildPrComment(r: ScanResponse): string {
+function buildPrComment(r: ScanResponse, skipped: number): string {
   const sev = r.severityCounts;
   const top = r.findings
     .slice()
@@ -101,6 +90,10 @@ function buildPrComment(r: ScanResponse): string {
   lines.push("");
   lines.push(`**Score:** ${r.score} / 100 · **Risk:** ${r.riskLevel.toUpperCase()} · **Files scanned:** ${r.filesScanned}`);
   lines.push("");
+  if (skipped > 0) {
+    lines.push(`> ${skipped} more files matched but were not scanned (limit 200 files / 256 KB per run). Narrow \`paths\` to choose which ones matter.`);
+    lines.push("");
+  }
   lines.push(`| Critical | High | Medium | Low |`);
   lines.push(`| --- | --- | --- | --- |`);
   lines.push(`| ${sev.critical} | ${sev.high} | ${sev.medium} | ${sev.low} |`);
@@ -126,7 +119,7 @@ async function run(): Promise<void> {
     }
     const threshold = rawThreshold;
     const patterns = core.getInput("paths") || "**/*";
-    const baseUrl = (core.getInput("api-base-url") || "https://vibe.grovetechai.com").replace(/\/$/, "");
+    const baseUrl = (core.getInput("api-base-url") || "https://vibecheckweb.com").replace(/\/$/, "");
     const commentOnPr = (core.getInput("comment-on-pr") || "true") === "true";
 
     const ctx = github.context;
@@ -135,11 +128,12 @@ async function run(): Promise<void> {
     const ref = ctx.ref;
 
     core.info(`Collecting files for ${repoFullName} @ ${commitSha.slice(0, 7)}…`);
-    const files = await collectFiles(patterns);
+    const { files, skipped } = await collectFiles(patterns);
     if (files.length === 0) {
       core.warning("No files matched the provided patterns. Skipping scan.");
       return;
     }
+    if (skipped > 0) core.warning(`${skipped} matching files were not scanned (limit 200 files / 256 KB per run). Narrow the 'paths' input.`);
     core.info(`Sending ${files.length} files (${files.reduce((s, f) => s + f.content.length, 0)} B) to Vibe Scan…`);
 
     const response = await fetch(`${baseUrl}/api/github/scan-from-action`, {
@@ -167,7 +161,8 @@ async function run(): Promise<void> {
 
     // Annotations — surface every finding as a GitHub annotation in PR diff view.
     for (const f of result.findings) {
-      const file = f.evidence?.[0] || undefined;
+      // Důkaz bývá „cesta: maskovaný klíč“; anotace chce jen cestu, jinak ji GitHub u souboru neukáže.
+      const file = f.evidence?.[0]?.split(": ")[0] || undefined;
       const msg = `[${f.severity.toUpperCase()}] ${f.titleEn} — ${f.descriptionEn}`;
       if (f.severity === "critical" || f.severity === "high") core.error(msg, { file });
       else if (f.severity === "medium") core.warning(msg, { file });
@@ -176,13 +171,13 @@ async function run(): Promise<void> {
 
     if (commentOnPr) {
       const ghToken = core.getInput("github-token") || process.env.GITHUB_TOKEN || "";
-      if (ghToken) await postPrComment(ghToken, buildPrComment(result));
+      if (ghToken) await postPrComment(ghToken, buildPrComment(result, skipped));
       else core.info("github-token not provided, skipping PR comment.");
     }
 
     // Job summary (always-visible markdown panel on the run page).
     await core.summary
-      .addRaw(buildPrComment(result))
+      .addRaw(buildPrComment(result, skipped))
       .write();
 
     if (findingsExceedThreshold(result.findings, threshold)) {

@@ -6,7 +6,7 @@ branding:
   color: 'orange'
 inputs:
   api-key:
-    description: 'Vibe Scan API klíč (vygenerujte na https://vibe.grovetechai.com/github)'
+    description: 'Vibe Scan API klíč (vygenerujte na https://vibecheckweb.com/github)'
     required: true
   severity-threshold:
     description: 'Fail job at this severity or above (critical | high | medium | low | none).'
@@ -26,15 +26,14 @@ inputs:
   api-base-url:
     description: 'Override the Vibe Scan API base URL (self-hosted instances).'
     required: false
-    default: 'https://vibe.grovetechai.com'
+    default: 'https://vibecheckweb.com'
   comment-on-pr:
     description: 'Post a summary comment on the PR (requires pull-requests: write).'
     required: false
     default: 'true'
   github-token:
-    description: 'GitHub token used to post the PR comment. Default ${{ github.token }} works for same-repo PRs.'
+    description: 'GitHub token used to post the PR comment. Leave empty to fall back to GITHUB_TOKEN env (works for same-repo PRs).'
     required: false
-    default: ${{ github.token }}
 outputs:
   score:
     description: 'Repo health score (0-100).'

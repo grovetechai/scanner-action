@@ -3,6 +3,20 @@
 All notable changes to this action are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.0.3] — 2026-12-22
+
+### Fixed
+- The default `api-base-url` is `https://vibecheckweb.com`. The address in
+  1.0.2 (`vibe.grovetechai.com`) no longer exists, so runs with the default
+  value could not reach the API.
+- Patterns with braces (`src/**/*.{ts,tsx}`) now work. `@actions/glob`
+  does not support them and matched nothing, so with the default `paths`
+  no source code was scanned, only `package.json`, `firebase.json` and
+  `.env*` files.
+- Files are chosen to fit the API limits, `.env` and config files first.
+  The number of files left out is shown in the log, summary and PR comment.
+- Annotations point to the file itself, so GitHub shows them in the diff.
+
 ## [1.0.2] — 2026-05-07
 
 ### Fixed
